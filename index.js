@@ -1,4 +1,4 @@
-const { Client, GatewayIntentBits, Events, ActivityType } = require('discord.js');
+const { Client, GatewayIntentBits, Events, ActivityType, ChannelType, PermissionFlagsBits } = require('discord.js');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 require('dotenv').config();
@@ -18,7 +18,33 @@ function updateCustomStatus() {
   });
 }
 
+const welcomedGuildIds = new Set();
+const welcomingGuildIds = new Set();
+
+async function sendServerWelcome(guild) {
+  if (!client.isReady() || welcomedGuildIds.has(guild.id) || welcomingGuildIds.has(guild.id)) return;
+  const botMember = guild.members.me;
+  if (!botMember) return;
+  const canSend = channel => channel && [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type)
+    && channel.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
+  const channel = [guild.systemChannel, ...guild.channels.cache.values()].find(canSend);
+  if (!channel) {
+    console.warn(`Joined ${guild.name}, but could not find a text channel where I can send a welcome message.`);
+    return;
+  }
+  welcomingGuildIds.add(guild.id);
+  try {
+    await channel.send('Thanks for inviting Future Message! Use `/schedule` to write a note to your future self, and `/letters` to see your upcoming notes. 🕰️');
+    welcomedGuildIds.add(guild.id);
+  } catch (error) {
+    console.error(`Could not send a welcome message in ${guild.name}:`, error.message);
+  } finally {
+    welcomingGuildIds.delete(guild.id);
+  }
+}
+
 client.on(Events.GuildCreate, updateCustomStatus);
+client.on(Events.GuildCreate, sendServerWelcome);
 client.on(Events.GuildDelete, updateCustomStatus);
 let saving = Promise.resolve();
 
@@ -122,6 +148,7 @@ client.on(Events.InteractionCreate, async interaction => {
 client.once(Events.ClientReady, async readyClient => {
   console.log(`Logged in as ${readyClient.user.tag}`);
   updateCustomStatus();
+  for (const guildId of client.guilds.cache.keys()) welcomedGuildIds.add(guildId);
   try {
     queue = await loadQueue();
     await deliverDue();
@@ -140,6 +167,8 @@ if (!process.env.DISCORD_TOKEN) {
   process.exit(1);
 }
 client.login(process.env.DISCORD_TOKEN);
+
+
 
 
 
