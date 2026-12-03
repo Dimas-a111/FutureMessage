@@ -1,0 +1,9 @@
+{
+  "name": "future-self-bot",
+  "version": "1.0.0",
+  "description": "Schedule private messages to your future self with Discord.js and a web dashboard.",
+  "main": "src/index.js",
+  "scripts": { "start": "node src/index.js", "deploy": "node src/deploy-commands.js" },
+  "engines": { "node": ">=20.11.0" },
+  "dependencies": { "discord.js": "^14.23.2", "dotenv": "^16.6.1", "express": "^5.1.0" }
+}
